@@ -13,7 +13,7 @@ import {
 import { documentOrder, inDocumentOrder } from "../../foundation/kernel/order"
 import { partState } from "../../foundation/kernel/part"
 import type { PrimitiveInstance } from "../../foundation/kernel/primitive-types"
-import { withoutFocus } from "../../foundation/popups/popup"
+import { freezesSoon, withoutFocus } from "../../foundation/popups/popup"
 import { foldText } from "../../foundation/text/match"
 import {
   confirmOf,
@@ -1257,6 +1257,25 @@ function createAgent(
     const section = entry.sections?.at(-1)
     return section ? `${described(entry)} (in ${section})` : described(entry)
   }
+
+  // A modal is open in its state a render before it's drawn, and makes the page
+  // behind it inert a paint after that. Until both, what it covers is in reach.
+  // A hidden page doesn't paint, so it isn't waited for there.
+  const opening = (drawnOnly = false) =>
+    [...entries.values()].find((entry) => {
+      const instance = entry.instance.deref()
+      const state = instance?.get() as { open?: unknown; modal?: unknown }
+      if (state?.open !== true || state.modal !== true) {
+        return false
+      }
+      const contents = bound(instance!)
+        .filter((part) => part.slot === "content")
+        .map((part) => part.el)
+      return (
+        !contents.some((el) => el.isConnected && !el.hidden) ||
+        (!drawnOnly && !document.hidden && contents.some(freezesSoon))
+      )
+    })
 
   const above = () =>
     live()
@@ -3629,6 +3648,15 @@ function createAgent(
       partial = false
       stepped = undefined
       try {
+        for (let waited = 0; opening() && waited < 5000; waited += 50) {
+          await new Promise((resolve) => setTimeout(resolve, 50))
+        }
+        const drawing = opening(true)
+        if (drawing) {
+          throw new Error(
+            `${drawing.label ?? drawing.component} (${drawing.ref}) is open and not on the page yet, so ${step.action} on ${step.ref} didn't run. Send it again once it shows.`
+          )
+        }
         const prior = capture()
         let found: ReturnType<typeof capture> | undefined
         // The commit at the step's end is the agent's too, whomever it reports.

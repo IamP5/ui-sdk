@@ -12,6 +12,7 @@ export {
   deriveOpen,
   disabledTriggerAttrs,
   focusableSelector,
+  freezesSoon,
   type Modal,
   modalTriple,
   openerOf,
