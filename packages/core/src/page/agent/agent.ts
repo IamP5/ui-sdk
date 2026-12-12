@@ -3648,8 +3648,15 @@ function createAgent(
       partial = false
       stepped = undefined
       try {
-        for (let waited = 0; opening() && waited < 5000; waited += 50) {
+        for (
+          let waited = 0;
+          opening() && waited < 5000 && !callerSignal?.aborted;
+          waited += 50
+        ) {
           await new Promise((resolve) => setTimeout(resolve, 50))
+        }
+        if (callerSignal?.aborted) {
+          throw new Error(`${step.action} on ${step.ref} was cancelled.`)
         }
         const drawing = opening(true)
         if (drawing) {
