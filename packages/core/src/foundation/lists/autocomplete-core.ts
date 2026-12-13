@@ -296,6 +296,7 @@ function createAutocompleteCore<
 
   announceResults({
     store,
+    onDestroy: context.onDestroy,
     query: config.query,
     count: () => listbox.count(),
     loading: () => store.get().status === "loading",

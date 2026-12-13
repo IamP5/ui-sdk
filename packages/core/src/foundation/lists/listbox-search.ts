@@ -170,6 +170,7 @@ const ANNOUNCE_DELAY = 500
 // loading are said again once they arrive.
 function announceResults({
   store,
+  onDestroy,
   query,
   count,
   loading,
@@ -179,6 +180,7 @@ function announceResults({
   announcement,
 }: {
   store: Store<object>
+  onDestroy: (cleanup: () => void) => void
   query: () => string
   count: () => number
   loading: () => boolean
@@ -229,6 +231,7 @@ function announceResults({
     clearTimeout(timer)
     timer = setTimeout(say, ANNOUNCE_DELAY)
   })
+  onDestroy(() => clearTimeout(timer))
 }
 
 // Asks for the next page once the end of the list is reached, by the

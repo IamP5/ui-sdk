@@ -703,6 +703,7 @@ function comboboxApiBody(
 
   announceResults({
     store,
+    onDestroy: context.onDestroy,
     query: filterQuery,
     count: () => listbox.count(),
     loading: () => store.get().status === "loading",
