@@ -364,6 +364,8 @@ function createRovingFocus<State extends object, Props = any>(
         holder = el
         if (remember) {
           roving.remember(part.key)
+        } else {
+          check()
         }
       }
       const blurred = () => {

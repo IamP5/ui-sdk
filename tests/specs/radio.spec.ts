@@ -199,6 +199,32 @@ test.describe("read-only and disabled", () => {
     await expect(radio(page, "Free")).toBeChecked()
   })
 
+  test("Tab leaves a read-only group from a clicked item before the checked one", async ({
+    page,
+    open,
+    tab,
+  }) => {
+    await open("forms", { readonly: "", plan: "pro" })
+    await radio(page, "Free").click()
+    await expect(radio(page, "Free")).toBeFocused()
+    await expect(radio(page, "Pro")).toBeChecked()
+    await tab()
+    await expect(page.getByRole("textbox", { name: "Email" })).toBeFocused()
+  })
+
+  test("Shift+Tab leaves a read-only group from a clicked item after the checked one", async ({
+    page,
+    open,
+    tab,
+  }) => {
+    await open("forms", { readonly: "", plan: "pro" })
+    await radio(page, "Enterprise").click()
+    await expect(radio(page, "Enterprise")).toBeFocused()
+    await expect(radio(page, "Pro")).toBeChecked()
+    await tab({ shift: true })
+    await expect(switchNamed(page, "Airplane mode")).toBeFocused()
+  })
+
   test(
     "a disabled group can't be focused or changed",
     { tag: "@enhancement" },

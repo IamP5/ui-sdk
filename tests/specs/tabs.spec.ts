@@ -78,6 +78,22 @@ test.describe("selection", () => {
     await expect(panelNamed(page, "Password")).toBeVisible()
   })
 
+  test("Tab leaves the list from a clicked tab whose change was cancelled", async ({
+    page,
+    open,
+    tab,
+  }) => {
+    await open("tabs", { cancel: "account" })
+    await tabNamed(page, "Password").click()
+    await page.getByRole("button", { name: "Before" }).focus()
+    await tabNamed(page, "Account").click()
+    await expect(tabNamed(page, "Account")).toBeFocused()
+    await tab()
+    await expect(
+      page.getByRole("textbox", { name: "Current password" })
+    ).toBeFocused()
+  })
+
   test("without a default value, the first enabled tab is selected", async ({
     page,
     open,
