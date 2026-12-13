@@ -56,6 +56,23 @@ function readCarouselLayout(
   }
 }
 
+/** Reads each slide's scroll margin along the axis. */
+function readScrollMargins(slides: readonly Slide[], axis: CarouselAxis) {
+  const { vertical, rtl } = axis
+  return slides.map(({ el }) => {
+    const style = getComputedStyle(el)
+    if (vertical) {
+      return {
+        start: px(style.scrollMarginTop),
+        end: px(style.scrollMarginBottom),
+      }
+    }
+    const left = px(style.scrollMarginLeft)
+    const right = px(style.scrollMarginRight)
+    return rtl ? { start: right, end: left } : { start: left, end: right }
+  })
+}
+
 /**
  * Lays the slides out from slide `first` with CSS `order`, the rest after it
  * in their own order, so a looping track rotates without moving any element
@@ -185,6 +202,7 @@ export {
   clearSnapAreas,
   labelSlide,
   readCarouselLayout,
+  readScrollMargins,
   removeSnapAreas,
   unlabelSlide,
   writeSlideOrder,

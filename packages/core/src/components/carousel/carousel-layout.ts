@@ -18,6 +18,9 @@ type CarouselSlidesPerPage = number | "auto"
 /** A slide's place along the axis, from the start of the scrollable area. */
 type CarouselSlideBox = { start: number; size: number }
 
+/** A slide's own scroll margin along the axis, which moves where the browser snaps it. */
+type CarouselScrollMargin = { start: number; end: number }
+
 /** What the layout is measured from. */
 type CarouselGeometry = {
   slides: readonly CarouselSlideBox[]
@@ -27,6 +30,8 @@ type CarouselGeometry = {
   paddingStart: number
   /** The largest scroll position. */
   maxScroll: number
+  /** Each slide's scroll margin, when pages hold one slide. */
+  margins?: readonly CarouselScrollMargin[]
 }
 
 /** One page: the slides that scroll in together, and where it rests. */
@@ -75,12 +80,20 @@ function groupSlides(
   return groups
 }
 
-// How far before the snapport's start a page's first slide sits, so the page lines up by `align`.
-function alignOffset(align: CarouselAlign, snapport: number, size: number) {
+// How far after the snapport's start a page's first slide sits, so the page,
+// with its scroll margin around it, lines up by `align`.
+function alignOffset(
+  align: CarouselAlign,
+  snapport: number,
+  size: number,
+  { start, end }: CarouselScrollMargin = { start: 0, end: 0 }
+) {
   if (align === "start") {
-    return 0
+    return start
   }
-  return align === "center" ? (snapport - size) / 2 : snapport - size
+  return align === "center"
+    ? (snapport - size + start - end) / 2
+    : snapport - size - end
 }
 
 /**
@@ -92,7 +105,7 @@ function carouselPages(
   geometry: CarouselGeometry,
   options: { align: CarouselAlign; slidesPerPage: CarouselSlidesPerPage }
 ) {
-  const { slides, snapport, paddingStart, maxScroll } = geometry
+  const { slides, snapport, paddingStart, maxScroll, margins } = geometry
   const pages: CarouselPage[] = []
   for (const group of groupSlides(slides, snapport, options.slidesPerPage)) {
     const first = slides[group[0]]
@@ -100,7 +113,8 @@ function carouselPages(
     const margin = alignOffset(
       options.align,
       snapport,
-      last.start + last.size - first.start
+      last.start + last.size - first.start,
+      margins?.[group[0]]
     )
     const position = clamp(first.start - margin - paddingStart, 0, maxScroll)
     const previous = pages[pages.length - 1]
@@ -127,6 +141,7 @@ type CarouselLoopView = {
   maxScroll: number
   align: CarouselAlign
   slidesPerPage: CarouselSlidesPerPage
+  margins?: readonly CarouselScrollMargin[]
 }
 
 /**
@@ -181,7 +196,8 @@ function loopPage(
   const margin = alignOffset(
     view.align,
     view.snapport,
-    last.start + last.size - first.start
+    last.start + last.size - first.start,
+    view.margins?.[group[0]]
   )
   return {
     slides: [...group],
@@ -334,6 +350,7 @@ export {
   type CarouselLoopView,
   type CarouselPage,
   carouselPages,
+  type CarouselScrollMargin,
   type CarouselSlideBox,
   type CarouselSlidesPerPage,
   type CarouselTrack,

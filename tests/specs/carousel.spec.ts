@@ -1,10 +1,12 @@
 import { carouselFixture } from "../fixtures/carousel"
 import { expect, lastAction, test } from "../fixtures"
 import {
+  addScrollMargin,
   drag,
   expectShown,
   nextButton,
   previousButton,
+  restingOffset,
   settled,
   slideLink,
   watchBackward,
@@ -462,6 +464,64 @@ test.describe("more", () => {
       content: ".carousel-slide { flex-basis: 100% !important }",
     })
     await expectShown(page, 2)
+  })
+})
+
+test.describe("scroll margins", () => {
+  test("slides come to rest where their scroll margin lines them up", async ({
+    page,
+    open,
+  }) => {
+    for (const margin of [-16, 0, 16]) {
+      await open("carousel", { "per-view": "2" })
+      await addScrollMargin(page, margin)
+      // The first slide has nothing before it to scroll to.
+      expect(await restingOffset(page, 0)).toBe(Math.min(margin, 0))
+      await nextButton(page).click()
+      expect(await restingOffset(page, 1)).toBe(margin)
+      expect(await lastAction(page)).toBe("2")
+    }
+  })
+
+  test("a slide larger than the viewport with its scroll margin comes to rest on it", async ({
+    page,
+    open,
+  }) => {
+    await open("carousel")
+    await addScrollMargin(page, 16)
+    await nextButton(page).click()
+    expect(await restingOffset(page, 1)).toBe(16)
+  })
+
+  test("slides follow a scroll margin that comes and goes", async ({
+    page,
+    open,
+  }) => {
+    await open("carousel", { "per-view": "2" })
+    const margin = await page.addStyleTag({
+      content: ".carousel-slide { scroll-margin: -16px }",
+    })
+    await nextButton(page).click()
+    expect(await restingOffset(page, 1)).toBe(-16)
+    await margin.evaluate((style) => (style as Element).remove())
+    await nextButton(page).click()
+    expect(await restingOffset(page, 2)).toBe(0)
+  })
+
+  test("a vertical loop comes to rest on its slides' scroll margin", async ({
+    page,
+    open,
+  }) => {
+    await open("carousel", {
+      orientation: "vertical",
+      loop: "",
+      "per-view": "2",
+    })
+    await addScrollMargin(page, -16)
+    expect(await restingOffset(page, 0, "top")).toBe(-16)
+    await previousButton(page).click()
+    expect(await restingOffset(page, 4, "top")).toBe(-16)
+    expect(await lastAction(page)).toBe("5")
   })
 })
 

@@ -100,6 +100,53 @@ async function settled(page: Page) {
   )
 }
 
+// Narrows the viewport too, since a new scroll margin alone resizes nothing to measure again.
+async function addScrollMargin(page: Page, margin: number) {
+  await page.addStyleTag({
+    content: `
+      .carousel-viewport { width: 280px !important }
+      .carousel-slide { scroll-margin: ${margin}px }
+    `,
+  })
+}
+
+// How far slide `index` starts past the viewport's start edge, once the
+// carousel has held still for 30 frames.
+async function restingOffset(
+  page: Page,
+  index: number,
+  edge: "left" | "right" | "top" = "left"
+) {
+  const viewport = page.locator(".carousel-viewport")
+  const holdsStill = () =>
+    viewport.evaluate(
+      (el) =>
+        new Promise<boolean>((resolve) => {
+          const { scrollLeft, scrollTop } = el
+          let frames = 0
+          const check = () => {
+            if (el.scrollLeft !== scrollLeft || el.scrollTop !== scrollTop) {
+              return resolve(false)
+            }
+            if (++frames >= 30) {
+              return resolve(true)
+            }
+            requestAnimationFrame(check)
+          }
+          requestAnimationFrame(check)
+        })
+    )
+  await expect.poll(holdsStill).toBe(true)
+  return slideLink(page, index).evaluate((link, edge) => {
+    const slide = link.closest("[aria-roledescription='slide']")!
+    const viewport = link.closest(".carousel-viewport")!
+    const distance =
+      slide.getBoundingClientRect()[edge] -
+      viewport.getBoundingClientRect()[edge]
+    return Math.round(edge === "right" ? -distance : distance)
+  }, edge)
+}
+
 // Starts watching how far the slides in view move back toward the start of a
 // horizontal carousel in one frame. The returned function reads the most, in px,
 // so a spec can check the carousel never ran back the other way.
@@ -148,6 +195,7 @@ async function watchBackward(page: Page) {
 }
 
 export {
+  addScrollMargin,
   drag,
   expectShown,
   indicator,
@@ -155,6 +203,7 @@ export {
   nextButton,
   playToggle,
   previousButton,
+  restingOffset,
   settled,
   slideLink,
   watchBackward,

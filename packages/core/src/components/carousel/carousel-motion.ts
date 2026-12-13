@@ -522,6 +522,7 @@ function createCarouselMotion(options: CarouselMotionOptions) {
     position,
     /** Whether the user holds or scrolls it: a finger, a drag, or a scroll that hasn't come to rest. */
     isHeld,
+    isOnPage,
     /** Whether it's held, or a spring is moving it, so new layout shouldn't jump it. */
     isMoving: () => isHeld() || spring !== null,
     /** Whether a mouse or pen drags it, which the carousel moves itself. */

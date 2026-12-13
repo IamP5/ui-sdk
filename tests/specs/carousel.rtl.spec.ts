@@ -1,9 +1,11 @@
 import { expect, lastAction, test } from "../fixtures"
 import {
+  addScrollMargin,
   drag,
   expectShown,
   indicator,
   nextButton,
+  restingOffset,
   slideLink,
 } from "./carousel.helpers"
 
@@ -87,6 +89,17 @@ test.describe("right to left", () => {
     await indicator(page, 3).click()
     await expectShown(page, 2, 3, 4)
     expect(await lastAction(page)).toBe("3")
+  })
+
+  test("slides come to rest on their scroll margin from the right", async ({
+    page,
+    open,
+  }) => {
+    await open("carousel", { dir: "rtl", "per-view": "2" })
+    await addScrollMargin(page, -16)
+    expect(await restingOffset(page, 0, "right")).toBe(-16)
+    await nextButton(page).click()
+    expect(await restingOffset(page, 1, "right")).toBe(-16)
   })
 })
 

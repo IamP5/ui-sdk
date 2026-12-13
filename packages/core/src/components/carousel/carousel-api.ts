@@ -13,6 +13,7 @@ import {
   clearSnapAreas,
   labelSlide,
   readCarouselLayout,
+  readScrollMargins,
   removeSnapAreas,
   unlabelSlide,
   writeSnapAreas,
@@ -26,6 +27,7 @@ import {
   stepPage,
   type CarouselAlign,
   type CarouselPage,
+  type CarouselScrollMargin,
   type CarouselSlideBox,
   type CarouselSlidesPerPage,
 } from "./carousel-layout"
@@ -60,6 +62,8 @@ type CarouselMeasure = {
   /** The viewport's scroll padding at each end. */
   paddingStart?: number
   paddingEnd?: number
+  /** Each slide's scroll margin, when pages hold one slide. */
+  margins?: readonly CarouselScrollMargin[]
   /** The slide shown first, when the slides rotate for a seamless loop. */
   first?: number
 }
@@ -303,7 +307,7 @@ function carouselApiBody(
 
   let snapAreas = false
   // Reads the slides' layout from the DOM.
-  function measure() {
+  function measure({ animate = false } = {}) {
     measureQueued = false
     const viewport = element("viewport")
     if (!viewport || !viewport.isConnected || store.get().disabled) {
@@ -325,23 +329,33 @@ function carouselApiBody(
       slides,
       store.get().loop && slides.length > 1 && motion !== undefined
     )
-    // Read after writing the order, to check the slides follow it.
-    applyLayout({ ...readCarouselLayout(viewport, slides, axis()), first })
-    // Slides that didn't rotate, or a track too short to, lay out in their own order.
-    if (first && !loop.isActive()) {
-      return measure()
-    }
-    if (store.get().slidesPerPage !== 1) {
-      writeSnapAreas(slides, layout, axis().vertical)
-      snapAreas = true
-    } else if (snapAreas) {
+    const grouped = store.get().slidesPerPage !== 1
+    if (!grouped && snapAreas) {
       clearSnapAreas(slides, store.get().align)
       snapAreas = false
+    }
+    // Read after writing the order, to check the slides follow it.
+    applyLayout(
+      {
+        ...readCarouselLayout(viewport, slides, axis()),
+        // Groups snap by the margins `writeSnapAreas` gives them instead.
+        margins: grouped ? undefined : readScrollMargins(slides, axis()),
+        first,
+      },
+      { animate }
+    )
+    // Slides that didn't rotate, or a track too short to, lay out in their own order.
+    if (first && !loop.isActive()) {
+      return measure({ animate })
+    }
+    if (grouped) {
+      writeSnapAreas(slides, layout, axis().vertical)
+      snapAreas = true
     }
     // Unrotated, a centered first page can't reach its place, and a rotation
     // keeps the slides where they are, so the page lines up only now.
     loop.recenter()
-    followPage({ animate: false })
+    followPage({ animate })
     writePageHeight()
   }
 
@@ -367,8 +381,11 @@ function carouselApiBody(
   }
 
   // Works out the pages from a measured layout, and keeps the current page in view.
-  function applyLayout(measure: CarouselMeasure) {
-    const { paddingStart = 0, paddingEnd = 0, first } = measure
+  function applyLayout(
+    measure: CarouselMeasure,
+    { animate }: { animate: boolean }
+  ) {
+    const { paddingStart = 0, paddingEnd = 0, margins, first } = measure
     viewportSize = measure.viewportSize
     maxScroll = measure.maxScroll
     boxes = measure.slides.map((slide) => slide.box)
@@ -377,11 +394,11 @@ function carouselApiBody(
     layout =
       loop.layout(
         boxes,
-        { snapport, paddingStart, maxScroll, align, slidesPerPage },
+        { snapport, paddingStart, maxScroll, align, slidesPerPage, margins },
         first
       ) ??
       carouselPages(
-        { slides: boxes, snapport, paddingStart, maxScroll },
+        { slides: boxes, snapport, paddingStart, maxScroll, margins },
         { align, slidesPerPage }
       )
     visual = layout
@@ -407,8 +424,8 @@ function carouselApiBody(
     if (loop.isRotating()) {
       return
     }
-    // New layout keeps the current page in place, without animating.
-    followPage({ animate: false })
+    // New layout keeps the current page in place.
+    followPage({ animate })
     updateInView()
   }
 
@@ -513,6 +530,19 @@ function carouselApiBody(
     options().onPageChangeComplete?.(store.get().page)
   }
 
+  function settle() {
+    if (!store.get().dragFree) {
+      // A scroll margin that changes resizes nothing, so it's measured once
+      // the browser snaps somewhere else.
+      if (motion?.isOnPage()) {
+        followPage()
+      } else {
+        measure({ animate: true })
+      }
+    }
+    rested()
+  }
+
   function onScrollRest(
     position: number,
     cause: { touch: boolean; event?: Event }
@@ -539,10 +569,7 @@ function carouselApiBody(
     if (index + 1 !== store.get().page) {
       go(index + 1, reason, cause.event)
     }
-    if (!store.get().dragFree) {
-      followPage()
-    }
-    rested()
+    settle()
   }
 
   function whileEnabled(attach: () => () => void) {
@@ -625,12 +652,7 @@ function carouselApiBody(
       },
       onRelease: (index, event) => go(visual[index] + 1, "swipe", event),
       onScrollRest,
-      onSettle: () => {
-        if (!store.get().dragFree) {
-          followPage()
-        }
-        rested()
-      },
+      onSettle: settle,
       onDragChange: (dragging) => {
         store.set({ dragging })
         autoplay.setPaused("drag", dragging)

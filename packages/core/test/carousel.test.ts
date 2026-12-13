@@ -11,6 +11,7 @@ import {
   nearestPage,
   placeSlides,
   stepPage,
+  type CarouselAlign,
   type CarouselSlideBox,
 } from "../src/components/carousel/carousel-layout"
 import {
@@ -131,6 +132,15 @@ describe("loop", () => {
     ).toBe(true)
   })
 
+  test("a slide's scroll margin moves where its page rests, as the browser snaps it", () => {
+    const track = measureTrack(row(5, 300), 0)!
+    const margins = row(5, 300).map(() => ({ start: -16, end: 0 }))
+    const pages = loopPages(track, { ...view, margins }, 3)
+    expect(pages.map((page) => page.position)).toEqual([
+      616, 916, 1216, 16, 316,
+    ])
+  })
+
   test("a track too short to rotate gives no rotation", () => {
     // Two slides three to a view: nothing fits on either side.
     const track = measureTrack(row(2, 100), 0)!
@@ -217,6 +227,23 @@ describe("pages", () => {
       slidesPerPage: 1,
     })
     expect(pages.map((page) => page.position)).toEqual([0, 180, 380, 500])
+  })
+
+  test("a slide's scroll margin moves where its page rests, as the browser snaps it", () => {
+    const slides = row(4, 200)
+    const positions = (align: CarouselAlign, start: number, end: number) =>
+      carouselPages(
+        {
+          ...geometry(slides, 300),
+          margins: slides.map(() => ({ start, end })),
+        },
+        { align, slidesPerPage: 1 }
+      ).map((page) => page.position)
+    expect(positions("start", -16, 0)).toEqual([16, 216, 416, 500])
+    expect(positions("start", 16, 0)).toEqual([0, 184, 384, 500])
+    expect(positions("end", 0, 16)).toEqual([0, 116, 316, 500])
+    expect(positions("center", 16, 0)).toEqual([0, 142, 342, 500])
+    expect(positions("center", 16, 16)).toEqual([0, 150, 350, 500])
   })
 
   test("the nearest page wins, and none without pages", () => {
