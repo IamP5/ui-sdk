@@ -130,6 +130,27 @@ test.describe("context menus", () => {
     await expect(output(page, "Last action")).toHaveText("copy")
   })
 
+  test("a second right-click keeps the keyboard in the menu it moves", async ({
+    page,
+    open,
+  }) => {
+    await open("alignment")
+    const canvas = page.locator(".canvas")
+    const box = (await canvas.boundingBox())!
+    await page.mouse.click(box.x + 10, box.y + 10, { button: "right" })
+    const menu = page.getByRole("menu")
+    const cut = page.getByRole("menuitem", { name: "Cut" })
+    await expect(menu).toBeFocused()
+    await page.keyboard.press("ArrowDown")
+    await expect(cut).toBeFocused()
+    await page.mouse.click(box.x + 420, box.y + 15, { button: "right" })
+    await expect(menu).toBeFocused()
+    await page.keyboard.press("ArrowDown")
+    await expect(cut).toBeFocused()
+    await page.keyboard.press("Enter")
+    await expect(output(page, "Last action")).toHaveText("cut")
+  })
+
   test("a Control-click, macOS's right-click, opens the menu at the pointer", async ({
     page,
     open,

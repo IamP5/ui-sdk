@@ -1169,6 +1169,9 @@ function menuApiBody(
       })
       if (by === "keyboard") {
         show({ focus: "first", event })
+      } else {
+        // The press took focus out of the menu.
+        highlight(null)
       }
       return
     }
