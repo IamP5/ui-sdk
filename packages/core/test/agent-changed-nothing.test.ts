@@ -4,6 +4,7 @@ import { accordion } from "../src/components/accordion/accordion"
 import { fileInput } from "../src/components/file-input/file-input"
 import { imageCropper } from "../src/components/image-cropper/image-cropper"
 import { input } from "../src/components/input/input"
+import { listbox } from "../src/components/listbox/listbox-root"
 import { menubar } from "../src/components/menubar/menubar"
 import { numberInput } from "../src/components/number-input/number-input"
 import { popover } from "../src/components/popover/popover"
@@ -221,6 +222,72 @@ test("an open of a section that is open already passes", async () => {
     steps: [{ ref: "accordion", action: "open", args: ["refunds"] }],
   })
   expect(outcome.ok).toBe(true)
+})
+
+test.each([
+  { action: "close", args: ["refunds"] },
+  { action: "closeAll", args: [] },
+])(
+  "a $action of the one section that must stay open fails",
+  async ({ action, args }) => {
+    const faq = mountAccordion({
+      id: "faq",
+      collapsible: false,
+      defaultValue: ["refunds"],
+    })
+    const outcome = await createAgent().act({
+      steps: [{ ref: "accordion", action, args }],
+    })
+    expect(outcome.error?.message).toMatch(
+      /^close(All)? on .+ \(c\d+\) changed nothing: it is still \["refunds"\]\./
+    )
+    expect(faq.get().value).toEqual(["refunds"])
+  }
+)
+
+test.each([
+  { action: "close", args: ["refunds"] },
+  { action: "closeAll", args: [] },
+])(
+  "a $action of a section that is closed already passes",
+  async ({ action, args }) => {
+    mountAccordion({ id: "faq", collapsible: false })
+    const outcome = await createAgent().act({
+      steps: [{ ref: "accordion", action, args }],
+    })
+    expect(outcome.ok).toBe(true)
+  }
+)
+
+test("an openAll of an accordion that opens one section at a time fails", async () => {
+  mountAccordion({ id: "faq" })
+  const outcome = await createAgent().act({
+    steps: [{ ref: "accordion", action: "openAll" }],
+  })
+  expect(outcome.error?.message).toMatch(
+    /openAll on .+ \(c\d+\) changed nothing: it is still \[\]\./
+  )
+})
+
+test("an openAll of an accordion with every section open passes", async () => {
+  mountAccordion({ id: "faq", multiple: true, defaultValue: ["refunds"] })
+  const outcome = await createAgent().act({
+    steps: [{ ref: "accordion", action: "openAll" }],
+  })
+  expect(outcome.ok).toBe(true)
+})
+
+test("a selectAll of a listbox that takes one value fails", async () => {
+  const instance = listbox({ id: "region" })
+  const el = document.body.appendChild(document.createElement("div"))
+  el.setAttribute("aria-label", "Region")
+  cleanups.push(bind(instance.part("root"), el), () => instance.destroy())
+  const outcome = await createAgent().act({
+    steps: [{ ref: "Region", action: "selectAll" }],
+  })
+  expect(outcome.error?.message).toMatch(
+    /selectAll on Region \(c\d+\) changed nothing: it is still null\./
+  )
 })
 
 test("a set to the value a field already holds passes and says so", async () => {

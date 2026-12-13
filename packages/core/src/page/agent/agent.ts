@@ -3422,7 +3422,18 @@ function createAgent(
                 ? !checks.isCollapsed(args[0])
                 : null
               : undefined
-      const stuck = expanded !== undefined && expanded !== (action === "expand")
+      // A close of the one section that must stay open moved nothing either,
+      // nor did an openAll or selectAll where only one fits.
+      const { value, multiple } = before
+      const kept =
+        result === false &&
+        ((Array.isArray(value) &&
+          (action === "close"
+            ? value.includes(args[0])
+            : action === "closeAll" && value.length > 0)) ||
+          (/^(open|select)All$/.test(action) && multiple === false))
+      const stuck =
+        kept || (expanded !== undefined && expanded !== (action === "expand"))
       // A set already at its goal, like a clear of an empty field, did as asked.
       // Any other method that answers false, like an increment at the max or
       // an app's own action, moved nothing.
